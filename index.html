@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroCobot Dashboard - Real-Time Brain-Computer Interface</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, #00f5ff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #aaa;
+            font-size: 1.1em;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-around;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+            margin: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-item {
+            text-align: center;
+        }
+
+        .status-label {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .status-value {
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+
+        .status-value.active {
+            color: #00ff88;
+            animation: pulse 2s infinite;
+        }
+
+        .status-value.inactive {
+            color: #ff4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            padding: 20px;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-title {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #00f5ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-large {
+            grid-column: span 2;
+        }
+
+        canvas {
+            max-height: 300px;
+        }
+
+        .command-display {
+            text-align: center;
+            padding: 40px;
+            font-size: 3em;
+            font-weight: bold;
+            background: linear-gradient(135deg, rgba(0, 245, 255, 0.2), rgba(255, 0, 255, 0.2));
+            border-radius: 20px;
+            margin: 20px;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .robot-viz {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .robot-arm {
+            width: 200px;
+            height: 200px;
+            position: relative;
+        }
+
+        .robot-base {
+            width: 100px;
+            height: 20px;
+            background: linear-gradient(135deg, #555, #888);
+            border-radius: 10px;
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .robot-segment {
+            width: 15px;
+            height: 80px;
+            background: linear-gradient(135deg, #00f5ff, #0088ff);
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform-origin: bottom center;
+            border-radius: 5px;
+            transition: transform 0.3s;
+        }
+
+        .robot-gripper {
+            width: 40px;
+            height: 40px;
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: all 0.3s;
+        }
+
+        .gripper-jaw {
+            width: 15px;
+            height: 30px;
+            background: #ff00ff;
+            position: absolute;
+            top: 0;
+            border-radius: 3px;
+            transition: all 0.3s;
+        }
+
+        .gripper-jaw.left {
+            left: 0;
+        }
+
+        .gripper-jaw.right {
+            right: 0;
+        }
+
+        .gripper-jaw.closed.left {
+            transform: translateX(10px);
+        }
+
+        .gripper-jaw.closed.right {
+            transform: translateX(-10px);
+        }
+
+        .position-display {
+            font-family: monospace;
+            font-size: 1.2em;
+            color: #00ff88;
+            text-align: center;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .metric-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #00f5ff;
+        }
+
+        .brain-icon {
+            font-size: 1.5em;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #00f5ff, #0088ff);
+            color: white;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 245, 255, 0.4);
+        }
+
+        button.stop {
+            background: linear-gradient(135deg, #ff4444, #cc0000);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .log-container {
+            max-height: 200px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .timestamp {
+            color: #888;
+            margin-right: 10px;
+        }
+
+        @media (max-width: 1200px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .card-large {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🧠 NeuroCobot Dashboard</h1>
+        <p>Real-Time Brain-Computer Interface Monitoring</p>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-item">
+            <div class="status-label">System Status</div>
+            <div class="status-value active" id="systemStatus">ACTIVE</div>
+        </div>
+        <div class="status-item">
+            <div class="status-label">EEG Signal Quality</div>
+            <div class="status-value" id="signalQuality">95%</div>
+        </div>
+        <div class="status-item">
+            <div class="status-label">Confidence</div>
+            <div class="status-value" id="confidence">0.85</div>
+        </div>
+        <div class="status-item">
+            <div class="status-label">Commands Executed</div>
+            <div class="status-value" id="commandCount">0</div>
+        </div>
+    </div>
+
+    <div class="command-display" id="currentCommand">IDLE</div>
+
+    <div class="container">
+        <!-- EEG Signal -->
+        <div class="card card-large">
+            <div class="card-title">
+                <span class="brain-icon">📊</span>
+                Raw EEG Signal (Channel C3)
+            </div>
+            <canvas id="eegChart"></canvas>
+        </div>
+
+        <!-- Brain Wave Power -->
+        <div class="card">
+            <div class="card-title">
+                <span class="brain-icon">🌊</span>
+                Brain Wave Power Bands
+            </div>
+            <canvas id="powerChart"></canvas>
+        </div>
+
+        <!-- Classification History -->
+        <div class="card">
+            <div class="card-title">
+                <span class="brain-icon">🎯</span>
+                Command Classification
+            </div>
+            <canvas id="commandChart"></canvas>
+        </div>
+
+        <!-- Robot Visualization -->
+        <div class="card">
+            <div class="card-title">
+                <span class="brain-icon">🤖</span>
+                Robot State
+            </div>
+            <div class="robot-viz">
+                <div class="robot-arm">
+                    <div class="robot-base"></div>
+                    <div class="robot-segment" id="robotArm"></div>
+                    <div class="robot-gripper">
+                        <div class="gripper-jaw left" id="gripperLeft"></div>
+                        <div class="gripper-jaw right" id="gripperRight"></div>
+                    </div>
+                </div>
+                <div class="position-display" id="robotPosition">
+                    Position: (0.50, 0.00, 0.50)
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Metrics -->
+        <div class="card">
+            <div class="card-title">
+                <span class="brain-icon">📈</span>
+                Performance Metrics
+            </div>
+            <div class="metrics-grid">
+                <div class="metric-box">
+                    <div class="metric-label">Accuracy</div>
+                    <div class="metric-value" id="accuracy">98%</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Latency</div>
+                    <div class="metric-value" id="latency">45ms</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Success Rate</div>
+                    <div class="metric-value" id="successRate">100%</div>
+                </div>
+            </div>
+            <canvas id="confidenceChart" style="margin-top: 20px;"></canvas>
+        </div>
+
+        <!-- Activity Log -->
+        <div class="card card-large">
+            <div class="card-title">
+                <span class="brain-icon">📝</span>
+                Activity Log
+            </div>
+            <div class="log-container" id="activityLog"></div>
+            <div class="controls">
+                <button onclick="startSimulation()">Start Simulation</button>
+                <button class="stop" onclick="stopSimulation()">Stop</button>
+                <button onclick="clearLog()">Clear Log</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chart configurations
+        const chartConfig = {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    labels: { color: '#fff' }
+                }
+            },
+            scales: {
+                x: { 
+                    ticks: { color: '#aaa' },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                },
+                y: { 
+                    ticks: { color: '#aaa' },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                }
+            }
+        };
+
+        // EEG Signal Chart
+        const eegCtx = document.getElementById('eegChart').getContext('2d');
+        const eegData = Array(50).fill(0);
+        const eegChart = new Chart(eegCtx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 50}, (_, i) => i),
+                datasets: [{
+                    label: 'EEG Amplitude (µV)',
+                    data: eegData,
+                    borderColor: '#00f5ff',
+                    backgroundColor: 'rgba(0, 245, 255, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                ...chartConfig,
+                scales: {
+                    ...chartConfig.scales,
+                    y: { 
+                        ...chartConfig.scales.y,
+                        min: -50,
+                        max: 50
+                    }
+                },
+                animation: { duration: 0 }
+            }
+        });
+
+        // Power Bands Chart
+        const powerCtx = document.getElementById('powerChart').getContext('2d');
+        const powerChart = new Chart(powerCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Delta', 'Theta', 'Alpha', 'Beta', 'Gamma'],
+                datasets: [{
+                    label: 'Power (RMS)',
+                    data: [1.5, 2.0, 3.5, 2.5, 1.0],
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.7)',
+                        'rgba(255, 159, 64, 0.7)',
+                        'rgba(255, 205, 86, 0.7)',
+                        'rgba(75, 192, 192, 0.7)',
+                        'rgba(153, 102, 255, 0.7)'
+                    ],
+                    borderColor: [
+                        'rgb(255, 99, 132)',
+                        'rgb(255, 159, 64)',
+                        'rgb(255, 205, 86)',
+                        'rgb(75, 192, 192)',
+                        'rgb(153, 102, 255)'
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: chartConfig
+        });
+
+        // Command History Chart
+        const commandCtx = document.getElementById('commandChart').getContext('2d');
+        const commandLabels = [];
+        const commandData = [];
+        const commandChart = new Chart(commandCtx, {
+            type: 'line',
+            data: {
+                labels: commandLabels,
+                datasets: [{
+                    label: 'Confidence',
+                    data: commandData,
+                    borderColor: '#ff00ff',
+                    backgroundColor: 'rgba(255, 0, 255, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                ...chartConfig,
+                scales: {
+                    ...chartConfig.scales,
+                    y: { 
+                        ...chartConfig.scales.y,
+                        min: 0,
+                        max: 1
+                    }
+                }
+            }
+        });
+
+        // Confidence Over Time Chart
+        const confidenceCtx = document.getElementById('confidenceChart').getContext('2d');
+        const confidenceData = [];
+        const confidenceChart = new Chart(confidenceCtx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 30}, (_, i) => i),
+                datasets: [{
+                    label: 'Confidence',
+                    data: confidenceData,
+                    borderColor: '#00ff88',
+                    backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                ...chartConfig,
+                scales: {
+                    ...chartConfig.scales,
+                    y: { 
+                        ...chartConfig.scales.y,
+                        min: 0,
+                        max: 1
+                    }
+                },
+                animation: { duration: 0 }
+            }
+        });
+
+        // State variables
+        let simulationRunning = false;
+        let commandCounter = 0;
+        let totalCommands = 0;
+        let successfulCommands = 0;
+
+        const commands = ['MOVE_LEFT', 'MOVE_RIGHT', 'MOVE_FORWARD', 'MOVE_BACKWARD', 'GRASP', 'RELEASE', 'IDLE'];
+        const commandColors = {
+            'MOVE_LEFT': '#00f5ff',
+            'MOVE_RIGHT': '#0088ff',
+            'MOVE_FORWARD': '#00ff88',
+            'MOVE_BACKWARD': '#88ff00',
+            'GRASP': '#ff00ff',
+            'RELEASE': '#ff8800',
+            'IDLE': '#888888'
+        };
+
+        let robotPosition = { x: 0.5, y: 0.0, z: 0.5 };
+        let gripperClosed = false;
+
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('activityLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const timestamp = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="timestamp">[${timestamp}]</span>${message}`;
+            
+            logContainer.insertBefore(entry, logContainer.firstChild);
+            
+            // Keep only last 50 entries
+            while (logContainer.children.length > 50) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        function updateEEGSignal() {
+            // Simulate realistic EEG signal
+            const newValue = Math.sin(Date.now() / 200) * 30 + 
+                           Math.sin(Date.now() / 50) * 15 + 
+                           (Math.random() - 0.5) * 10;
+            
+            eegData.shift();
+            eegData.push(newValue);
+            eegChart.update();
+        }
+
+        function updatePowerBands(command) {
+            // Simulate power bands based on command
+            let alpha = 3.5, beta = 2.5, gamma = 1.0;
+            
+            if (command === 'GRASP') {
+                beta = 7.5;
+                gamma = 3.0;
+                alpha = 1.0;
+            } else if (command === 'RELEASE') {
+                alpha = 7.0;
+                beta = 1.5;
+                gamma = 0.5;
+            } else if (command.includes('MOVE')) {
+                beta = 4.5;
+                alpha = 3.0;
+            }
+            
+            // Add some noise
+            alpha += (Math.random() - 0.5) * 0.5;
+            beta += (Math.random() - 0.5) * 0.5;
+            gamma += (Math.random() - 0.5) * 0.2;
+            
+            powerChart.data.datasets[0].data = [
+                1.5 + (Math.random() - 0.5) * 0.3,
+                2.0 + (Math.random() - 0.5) * 0.3,
+                alpha,
+                beta,
+                gamma
+            ];
+            powerChart.update();
+        }
+
+        function updateRobotState(command) {
+            const arm = document.getElementById('robotArm');
+            const gripperLeft = document.getElementById('gripperLeft');
+            const gripperRight = document.getElementById('gripperRight');
+            
+            switch(command) {
+                case 'MOVE_LEFT':
+                    robotPosition.y += 0.1;
+                    arm.style.transform = 'translateX(-50%) rotate(-10deg)';
+                    break;
+                case 'MOVE_RIGHT':
+                    robotPosition.y -= 0.1;
+                    arm.style.transform = 'translateX(-50%) rotate(10deg)';
+                    break;
+                case 'MOVE_FORWARD':
+                    robotPosition.x += 0.1;
+                    arm.style.transform = 'translateX(-50%) rotate(0deg) scaleY(1.1)';
+                    break;
+                case 'MOVE_BACKWARD':
+                    robotPosition.x -= 0.1;
+                    arm.style.transform = 'translateX(-50%) rotate(0deg) scaleY(0.9)';
+                    break;
+                case 'GRASP':
+                    gripperClosed = true;
+                    gripperLeft.classList.add('closed');
+                    gripperRight.classList.add('closed');
+                    break;
+                case 'RELEASE':
+                    gripperClosed = false;
+                    gripperLeft.classList.remove('closed');
+                    gripperRight.classList.remove('closed');
+                    break;
+                default:
+                    arm.style.transform = 'translateX(-50%) rotate(0deg)';
+            }
+            
+            document.getElementById('robotPosition').textContent = 
+                `Position: (${robotPosition.x.toFixed(2)}, ${robotPosition.y.toFixed(2)}, ${robotPosition.z.toFixed(2)})`;
+        }
+
+        function simulateCommand() {
+            const command = commands[Math.floor(Math.random() * commands.length)];
+            const confidence = 0.65 + Math.random() * 0.3;
+            
+            // Update command display
+            const commandDisplay = document.getElementById('currentCommand');
+            commandDisplay.textContent = command.replace('_', ' ');
+            commandDisplay.style.color = commandColors[command];
+            
+            // Update charts
+            updatePowerBands(command);
+            
+            if (commandLabels.length >= 20) {
+                commandLabels.shift();
+                commandData.shift();
+            }
+            commandLabels.push(command.substring(0, 8));
+            commandData.push(confidence);
+            commandChart.update();
+            
+            if (confidenceData.length >= 30) {
+                confidenceData.shift();
+            }
+            confidenceData.push(confidence);
+            confidenceChart.update();
+            
+            // Update robot
+            updateRobotState(command);
+            
+            // Update metrics
+            totalCommands++;
+            if (confidence > 0.7) successfulCommands++;
+            
+            document.getElementById('commandCount').textContent = totalCommands;
+            document.getElementById('confidence').textContent = confidence.toFixed(2);
+            document.getElementById('successRate').textContent = 
+                `${((successfulCommands / totalCommands) * 100).toFixed(0)}%`;
+            document.getElementById('latency').textContent = 
+                `${(40 + Math.random() * 20).toFixed(0)}ms`;
+            document.getElementById('signalQuality').textContent = 
+                `${(90 + Math.random() * 10).toFixed(0)}%`;
+            
+            // Add log
+            addLog(`Command: ${command} | Confidence: ${confidence.toFixed(2)} | Robot: (${robotPosition.x.toFixed(2)}, ${robotPosition.y.toFixed(2)})`);
+        }
+
+        function startSimulation() {
+            if (simulationRunning) return;
+            
+            simulationRunning = true;
+            document.getElementById('systemStatus').textContent = 'ACTIVE';
+            document.getElementById('systemStatus').classList.add('active');
+            document.getElementById('systemStatus').classList.remove('inactive');
+            
+            addLog('🟢 System started', 'success');
+            
+            // EEG signal update (fast)
+            const eegInterval = setInterval(() => {
+                if (!simulationRunning) {
+                    clearInterval(eegInterval);
+                    return;
+                }
+                updateEEGSignal();
+            }, 50);
+            
+            // Command simulation (slower)
+            const commandInterval = setInterval(() => {
+                if (!simulationRunning) {
+                    clearInterval(commandInterval);
+                    return;
+                }
+                simulateCommand();
+            }, 1500);
+        }
+
+        function stopSimulation() {
+            simulationRunning = false;
+            document.getElementById('systemStatus').textContent = 'STOPPED';
+            document.getElementById('systemStatus').classList.remove('active');
+            document.getElementById('systemStatus').classList.add('inactive');
+            
+            addLog('🔴 System stopped', 'error');
+        }
+
+        function clearLog() {
+            document.getElementById('activityLog').innerHTML = '';
+            addLog('📝 Log cleared');
+        }
+
+        // Initialize
+        addLog('🚀 Dashboard initialized - Click "Start Simulation" to begin');
+        
+        // Auto-start after 1 second
+        setTimeout(() => {
+            startSimulation();
+        }, 1000);
+    </script>
+</body>
+</html>
